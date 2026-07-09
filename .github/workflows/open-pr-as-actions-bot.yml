@@ -1,0 +1,39 @@
+name: Open PR As Actions Bot
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create branch and pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_REPO: robertprast/bot-pr-upstream
+        run: |
+          set -euo pipefail
+
+          branch="bot-actor-test-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+
+          mkdir -p .trigger-pr
+          printf 'run=%s\nactor=%s\n' "$GITHUB_RUN_ID" "$GITHUB_ACTOR" > ".trigger-pr/${branch}.txt"
+          git add .trigger-pr
+          git commit -m "test: open PR from fork workflow"
+          git push origin "$branch"
+
+          gh pr create \
+            --repo "$BASE_REPO" \
+            --base main \
+            --head "benr00t3d:${branch}" \
+            --title "Bot actor test ${GITHUB_RUN_ID}" \
+            --body "Safe test: opened by fork workflow GITHUB_TOKEN to inspect pull_request.user.login."
